@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CivicFlow AI | Regulated Document Processing</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <header class="app-header">
+      <a class="brand" href="/main" aria-label="CivicFlow AI home">
+        <img class="brand-logo" src="/static/assets/civicflow-logo-mark.png" alt="" aria-hidden="true" />
+        <span>
+          <strong>CivicFlow AI</strong>
+          <small>Regulated Document Workflow</small>
+        </span>
+      </a>
+      <nav aria-label="Primary navigation">
+        <a href="#workspace">Workspace</a>
+        <a href="#reviews">Review queue</a>
+        <a href="/docs">API docs</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow">Enterprise AI Agent</p>
+          <h1>Regulated document processing with validation, review, and auditability.</h1>
+          <p class="lede">
+            Upload a file or run a sample workflow to see extraction, RAG-style context retrieval,
+            rule validation, confidence scoring, and human review routing in one place.
+          </p>
+          <div class="hero-actions">
+            <a class="button primary" href="#workspace">Open workspace</a>
+            <button class="button secondary" id="runSampleHero" type="button">Run sample</button>
+          </div>
+        </div>
+        <figure class="hero-media">
+          <img src="/static/assets/hero-document-workflow.png" alt="Secure document workflow interface" />
+        </figure>
+      </section>
+
+      <section class="metrics-strip" aria-label="Workflow capabilities">
+        <div>
+          <span>10</span>
+          <small>orchestrated steps</small>
+        </div>
+        <div>
+          <span>3</span>
+          <small>routing outcomes</small>
+        </div>
+        <div>
+          <span>100%</span>
+          <small>audited transitions</small>
+        </div>
+        <div>
+          <span>Local</span>
+          <small>MVP runtime</small>
+        </div>
+      </section>
+
+      <section id="workspace" class="workspace">
+        <div class="panel upload-panel">
+          <div class="section-heading">
+            <p class="eyebrow">Document Intake</p>
+            <h2>Process a regulated document</h2>
+          </div>
+          <form id="uploadForm">
+            <label class="drop-zone" for="documentFile">
+              <span class="drop-icon">+</span>
+              <strong>Select a PDF or text file</strong>
+              <small>Plain text is fully supported in the MVP. PDF extraction is stubbed for Phase 2.</small>
+              <input id="documentFile" name="file" type="file" accept=".txt,.pdf,text/plain,application/pdf" />
+            </label>
+            <div class="form-row">
+              <button class="button primary" type="submit">Process upload</button>
+              <button class="button secondary" id="runSample" type="button">Run permit sample</button>
+              <button class="button secondary" id="runHighRiskSample" type="button">Run review sample</button>
+            </div>
+          </form>
+          <p class="status-line" id="statusLine">Ready for document intake.</p>
+        </div>
+
+        <div class="panel outcome-panel">
+          <div class="section-heading">
+            <p class="eyebrow">Agent Decision</p>
+            <h2>Workflow result</h2>
+          </div>
+          <div class="decision-band" id="decisionBand">
+            <span id="decisionLabel">No document processed</span>
+            <strong id="confidenceLabel">--</strong>
+          </div>
+          <div class="field-grid" id="fieldGrid"></div>
+        </div>
+      </section>
+
+      <section class="evidence">
+        <div class="evidence-copy">
+          <p class="eyebrow">Human-in-the-loop</p>
+          <h2>Built for confident automation, not blind automation.</h2>
+          <p>
+            The workflow routes high-risk, incomplete, or low-confidence cases to review while preserving
+            extracted fields, validation issues, and an event trail for governance.
+          </p>
+        </div>
+        <img src="/static/assets/review-dashboard.png" alt="Review queue and audit dashboard concept" />
+      </section>
+
+      <section class="results-grid">
+        <div class="panel">
+          <div class="section-heading">
+            <p class="eyebrow">Supporting Context</p>
+            <h2>Retrieved chunks</h2>
+          </div>
+          <div class="chunk-list" id="chunkList"></div>
+        </div>
+        <div class="panel">
+          <div class="section-heading">
+            <p class="eyebrow">Business Rules</p>
+            <h2>Validation issues</h2>
+          </div>
+          <div class="issue-list" id="issueList"></div>
+        </div>
+      </section>
+
+      <section id="reviews" class="panel reviews-panel">
+        <div class="section-heading">
+          <p class="eyebrow">Operations Queue</p>
+          <h2>Human review queue</h2>
+        </div>
+        <button class="button secondary compact" id="refreshReviews" type="button">Refresh queue</button>
+        <div class="review-list" id="reviewList"></div>
+      </section>
+
+      <section id="monitoring" class="panel reviews-panel">
+        <div class="section-heading">
+          <p class="eyebrow">Monitoring</p>
+          <h2>Workflow dashboard</h2>
+        </div>
+        <button class="button secondary compact" id="refreshMetrics" type="button">Refresh metrics</button>
+        <div class="metric-list" id="metricList"></div>
+      </section>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

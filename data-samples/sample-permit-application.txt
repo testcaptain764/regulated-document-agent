@@ -1,0 +1,17 @@
+Document Type: Environmental Permit Application
+Applicant: Northern Grid Services Inc.
+Effective Date: 2026-06-01
+Expiry Date: 2027-06-01
+Requested Amount: $185,000
+Jurisdiction: Alberta
+Risk Rating: Medium
+
+Summary:
+Northern Grid Services Inc. is requesting approval for maintenance work on regulated utility assets.
+The application includes controls for environmental monitoring, contractor safety, incident reporting,
+and records retention.
+
+Obligation: Maintain inspection records for seven years.
+Obligation: Notify the regulator within 48 hours of a reportable incident.
+Obligation: Use approved contractors for controlled site access.
+

@@ -1,0 +1,15 @@
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
+    environment:
+      WORKFLOW_DB_PATH: /app/data/workflow.db
+    ports:
+      - "8000:8000"
+    volumes:
+      - workflow-data:/app/data
+
+volumes:
+  workflow-data:
+

@@ -1,0 +1,150 @@
+# Enterprise AI Agent for Regulated Document Processing
+
+This lab is a portfolio-grade prototype for a regulated document workflow agent. It demonstrates LangGraph-style orchestration, RAG retrieval, structured extraction, rule validation, confidence routing, human-in-the-loop review, write-back, and audit logging.
+
+The MVP runs locally without an API key. It uses deterministic local retrieval and rule-based extraction so the workflow is easy to test, then leaves clear extension points for OpenAI or Azure OpenAI, PostgreSQL, and pgvector.
+
+![CivicFlow AI document workflow interface](docs/screenshots/main-workspace.png)
+
+## What It Does
+
+1. Accepts a document upload.
+2. Extracts text.
+3. Chunks the document.
+4. Retrieves relevant context.
+5. Extracts structured fields.
+6. Validates fields against business rules.
+7. Scores confidence.
+8. Routes to `approved`, `needs_review`, or `rejected`.
+9. Writes results to SQLite.
+10. Records audit events.
+
+## Architecture At A Glance
+
+```mermaid
+flowchart LR
+    A["Document upload"] --> B["Text extraction"]
+    B --> C["Chunking"]
+    C --> D["RAG-style retrieval"]
+    D --> E["Structured extraction"]
+    E --> F["Rule validation"]
+    F --> G["Confidence scoring"]
+    G --> H{"Route"}
+    H -->|approved| I["Write-back"]
+    H -->|needs review| J["Human review queue"]
+    H -->|rejected| I
+    I --> K["Audit log"]
+    J --> K
+```
+
+## Project Layout
+
+- `src/regulated_document_agent/`: application code
+- `tests/`: workflow tests
+- `data-samples/`: sample regulated documents
+- `docs/architecture.md`: system architecture and upgrade path
+- `docs/api-contract.md`: endpoint examples
+- `docs/security-review.md`: security findings and fixes
+- `docs/evaluation-report.md`: local workflow evaluation summary
+- `docs/cost-latency-metrics.md`: cost and latency model
+- `docs/failure-modes.md`: failure modes and handling plan
+- `infra/docker/`: local container runtime
+- `infra/sql/`: PostgreSQL-oriented schema sketch
+- `.github/workflows/`: CI, Docker build, CodeQL, and dependency review workflows
+
+## Screenshots
+
+Main workspace:
+
+![Main workspace](docs/screenshots/main-workspace.png)
+
+Human review queue:
+
+![Human review queue](docs/screenshots/review-queue.png)
+
+## Run Locally
+
+Windows PowerShell:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:PYTHONPATH = "src"
+uvicorn regulated_document_agent.main:app --reload
+```
+
+macOS/Linux:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+export PYTHONPATH=src
+uvicorn regulated_document_agent.main:app --reload
+```
+
+Then open:
+
+- `http://localhost:8000/main`
+- `http://localhost:8000/docs`
+- `http://localhost:8000/health`
+
+Process the bundled sample:
+
+```bash
+curl -X POST http://localhost:8000/documents/process-sample
+```
+
+Process a high-risk sample that routes to review:
+
+```bash
+curl -X POST http://localhost:8000/documents/process-high-risk-sample
+```
+
+Read operational metrics:
+
+```bash
+curl http://localhost:8000/metrics
+```
+
+Upload a document:
+
+```bash
+curl -F "file=@data-samples/sample-permit-application.txt" http://localhost:8000/documents/process
+```
+
+## Run Tests
+
+Windows PowerShell:
+
+```powershell
+$env:PYTHONPATH = "src"
+python -m unittest discover -s tests
+```
+
+macOS/Linux:
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests
+```
+
+`pytest` also works if it is installed.
+
+## Sample Data
+
+All files in `data-samples/` are synthetic examples created for local testing and portfolio demonstration. They do not contain real personal, client, or government program data.
+
+Included samples:
+
+- `sample-permit-application.txt`: approved permit-style document.
+- `high-risk-review-required.txt`: high-risk document routed to human review.
+- `claim-funding-request.txt`: claim funding request suitable for upload testing.
+
+## Publishing
+
+This folder can be published as its own standalone repository. See `docs/publishing.md` for a short release checklist, repository description, and suggested GitHub topics.
+
+The included `LICENSE` uses MIT. Change it before publishing if you want a more restrictive license.
+
+Runtime artifacts are intentionally ignored by git. Do not publish `data/workflow.db` or local virtual environments.

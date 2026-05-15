@@ -90,6 +90,30 @@ Then open:
 - `http://localhost:8000/docs`
 - `http://localhost:8000/health`
 
+## Run With A Real OpenAI Extractor
+
+The default extractor is local and deterministic. To test with a live model, create a private `.env` file from the example file and switch the provider:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Set these values in `.env`:
+
+```text
+AGENT_PROVIDER=openai
+OPENAI_API_KEY=your-new-api-key
+OPENAI_EXTRACTION_MODEL=gpt-4o-mini
+```
+
+Restart the server after changing `.env`. Confirm the active provider without exposing the key:
+
+```bash
+curl http://localhost:8000/agent/status
+```
+
+Then process a document through the same upload endpoint or the web UI. Keep `.env` private; it is intentionally ignored by git.
+
 Process the bundled sample:
 
 ```bash
@@ -106,6 +130,12 @@ Read operational metrics:
 
 ```bash
 curl http://localhost:8000/metrics
+```
+
+Read agent provider status:
+
+```bash
+curl http://localhost:8000/agent/status
 ```
 
 Upload a document:

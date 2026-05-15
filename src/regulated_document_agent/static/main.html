@@ -130,7 +130,14 @@
           <p class="eyebrow">Operations Queue</p>
           <h2>Human review queue</h2>
         </div>
-        <button class="button secondary compact" id="refreshReviews" type="button">Refresh queue</button>
+        <div class="queue-toolbar">
+          <button class="button secondary compact" id="refreshReviews" type="button">Refresh queue</button>
+          <span id="reviewPageStatus">Showing latest 10 reviews.</span>
+          <div class="pager-actions" aria-label="Review queue pagination">
+            <button class="button secondary compact" id="previousReviews" type="button">Previous</button>
+            <button class="button secondary compact" id="nextReviews" type="button">Next</button>
+          </div>
+        </div>
         <div class="review-list" id="reviewList"></div>
       </section>
 

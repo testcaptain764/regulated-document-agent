@@ -129,20 +129,28 @@ class SQLiteWorkflowStore:
                     (state.document_id, reason, state.received_at.isoformat()),
                 )
 
-    def list_reviews(self, limit: int = 50) -> list[dict[str, Any]]:
+    def list_reviews(self, limit: int = 50, offset: int = 0) -> dict[str, Any]:
         safe_limit = max(1, min(limit, 100))
+        safe_offset = max(0, offset)
         with self._connect() as conn:
             conn.row_factory = sqlite3.Row
+            total = conn.execute("SELECT COUNT(*) AS count FROM human_review_queue").fetchone()["count"]
             rows = conn.execute(
                 """
                 SELECT review_id, document_id, status, reason, reviewer, resolution_notes, reviewed_at, created_at
                 FROM human_review_queue
                 ORDER BY review_id DESC
                 LIMIT ?
+                OFFSET ?
                 """,
-                (safe_limit,),
+                (safe_limit, safe_offset),
             ).fetchall()
-        return [dict(row) for row in rows]
+        return {
+            "items": [dict(row) for row in rows],
+            "limit": safe_limit,
+            "offset": safe_offset,
+            "total": total,
+        }
 
     def update_review(self, review_id: int, status: str, reviewer: str, notes: str = "") -> dict[str, Any]:
         if status not in {"approved", "rejected"}:

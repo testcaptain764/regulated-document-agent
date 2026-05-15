@@ -1,10 +1,12 @@
 # Code produced by Thomas Serdioukov.
 
+import os
 import sys
 import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+os.environ["AGENT_PROVIDER"] = "local"
 
 from fastapi.testclient import TestClient
 
@@ -67,9 +69,17 @@ class ApiSecurityTests(unittest.TestCase):
         self.assertIn("pending_reviews", data)
         self.assertIn("prompt_versions", data)
 
+    def test_agent_status_does_not_expose_secrets(self):
+        response = self.client.get("/agent/status")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertIn("provider", data)
+        self.assertNotIn("api_key", data)
+
     def test_review_item_can_be_resolved(self):
         self.client.post("/documents/process-high-risk-sample")
-        reviews = self.client.get("/reviews").json()
+        reviews = self.client.get("/reviews").json()["items"]
         pending = next(review for review in reviews if review["status"] == "pending")
 
         response = self.client.patch(
@@ -81,6 +91,35 @@ class ApiSecurityTests(unittest.TestCase):
         data = response.json()
         self.assertEqual(data["status"], "approved")
         self.assertEqual(data["reviewer"], "Thomas Serdioukov")
+
+    def test_review_queue_limit_is_bounded(self):
+        self.client.post("/documents/process-high-risk-sample")
+        self.client.post("/documents/process-high-risk-sample")
+
+        response = self.client.get("/reviews?limit=1")
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+        self.assertLessEqual(len(data["items"]), 1)
+        self.assertEqual(data["limit"], 1)
+        self.assertIn("total", data)
+
+    def test_review_queue_supports_offset(self):
+        self.client.post("/documents/process-high-risk-sample")
+        self.client.post("/documents/process-high-risk-sample")
+
+        first_page = self.client.get("/reviews?limit=1&offset=0").json()
+        second_page = self.client.get("/reviews?limit=1&offset=1").json()
+
+        self.assertEqual(first_page["offset"], 0)
+        self.assertEqual(second_page["offset"], 1)
+        if first_page["items"] and second_page["items"]:
+            self.assertNotEqual(first_page["items"][0]["review_id"], second_page["items"][0]["review_id"])
+
+    def test_review_queue_rejects_excessive_limit(self):
+        response = self.client.get("/reviews?limit=1000")
+
+        self.assertEqual(response.status_code, 422)
 
     def test_invalid_review_status_is_rejected(self):
         response = self.client.patch(

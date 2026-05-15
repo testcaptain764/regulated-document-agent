@@ -7,6 +7,7 @@ from collections.abc import Callable
 
 from .extraction import extract_structured_fields
 from .models import DocumentInput, WorkflowState
+from .providers import ExtractionProvider
 from .retrieval import InMemoryVectorStore
 from .storage import SQLiteWorkflowStore
 from .text_processing import chunk_text, extract_text
@@ -19,9 +20,15 @@ Node = Callable[[WorkflowState], WorkflowState]
 class RegulatedDocumentWorkflow:
     """Small LangGraph-style node runner with explicit state transitions."""
 
-    def __init__(self, store: SQLiteWorkflowStore | None = None, max_retries: int = 2) -> None:
+    def __init__(
+        self,
+        store: SQLiteWorkflowStore | None = None,
+        max_retries: int = 2,
+        extraction_provider: ExtractionProvider | None = None,
+    ) -> None:
         self.store = store
         self.max_retries = max_retries
+        self.extraction_provider = extraction_provider
         self.nodes: list[tuple[str, Node]] = [
             ("extract_text", self._extract_text),
             ("chunk_and_embed", self._chunk_and_embed),
@@ -50,6 +57,8 @@ class RegulatedDocumentWorkflow:
                 return state
             except Exception as exc:
                 state.add_event("node_failed", {"node": node_name, "attempt": attempt, "error": type(exc).__name__})
+                if getattr(exc, "retryable", True) is False:
+                    raise
                 if attempt > self.max_retries:
                     raise
         return state
@@ -76,8 +85,13 @@ class RegulatedDocumentWorkflow:
         return state
 
     def _structured_extraction(self, state: WorkflowState) -> WorkflowState:
-        state.extracted = extract_structured_fields(state.raw_text)
-        state.add_event("fields_extracted", state.extracted.as_dict())
+        if self.extraction_provider:
+            state.extracted = self.extraction_provider.extract(state.raw_text)
+            details = state.extracted.as_dict() | {"provider": self.extraction_provider.name}
+        else:
+            state.extracted = extract_structured_fields(state.raw_text)
+            details = state.extracted.as_dict() | {"provider": "local-regex"}
+        state.add_event("fields_extracted", details)
         return state
 
     def _validate(self, state: WorkflowState) -> WorkflowState:

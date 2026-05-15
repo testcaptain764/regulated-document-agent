@@ -16,6 +16,11 @@ const refreshReviews = document.querySelector("#refreshReviews");
 const outcomePanel = document.querySelector(".outcome-panel");
 const refreshMetrics = document.querySelector("#refreshMetrics");
 const metricList = document.querySelector("#metricList");
+const previousReviews = document.querySelector("#previousReviews");
+const nextReviews = document.querySelector("#nextReviews");
+const reviewPageStatus = document.querySelector("#reviewPageStatus");
+const reviewPageSize = 10;
+let reviewOffset = 0;
 
 const fieldLabels = {
   document_type: "Document type",
@@ -93,6 +98,32 @@ function appendEmpty(parent, text) {
   appendTextElement(parent, "div", text, "empty");
 }
 
+async function requestJson(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetch(url, { ...options, signal: controller.signal });
+    if (!response.ok) {
+      let detail = "Request failed.";
+      try {
+        const errorBody = await response.json();
+        detail = errorBody.detail || detail;
+      } catch {
+        detail = response.statusText || detail;
+      }
+      throw new Error(detail);
+    }
+    return await response.json();
+  } catch (error) {
+    if (error.name === "AbortError") {
+      throw new Error("Request timed out. Check the server and try again.");
+    }
+    throw error;
+  } finally {
+    window.clearTimeout(timeoutId);
+  }
+}
+
 function renderResult(result) {
   const decision = result.decision || "needs_review";
   decisionBand.className = `decision-band ${decision}`;
@@ -148,11 +179,7 @@ async function processSample(
   setStatus(`Running ${label}...`);
   showToast(`Running ${label}...`);
   try {
-    const response = await fetch(path, { method: "POST" });
-    if (!response.ok) {
-      throw new Error("Sample processing failed.");
-    }
-    const result = await response.json();
+    const result = await requestJson(path, { method: "POST" }, 45000);
     renderResult(result);
     setStatus(`Processed sample document ${result.document_id}.`);
     showToast(`Workflow complete: ${result.decision.replace("_", " ")}.`);
@@ -176,14 +203,10 @@ async function processUpload(event) {
   showToast(`Processing ${fileInput.files[0].name}...`);
   try {
     const formData = new FormData(uploadForm);
-    const response = await fetch("/documents/process", {
+    const result = await requestJson("/documents/process", {
       method: "POST",
       body: formData,
-    });
-    if (!response.ok) {
-      throw new Error("Upload processing failed.");
-    }
-    const result = await response.json();
+    }, 45000);
     renderResult(result);
     setStatus(`Processed ${fileInput.files[0].name} as ${result.decision.replace("_", " ")}.`);
     showToast(`Upload complete: ${result.decision.replace("_", " ")}.`);
@@ -194,12 +217,24 @@ async function processUpload(event) {
   }
 }
 
-async function loadReviews() {
-  const response = await fetch("/reviews");
-  if (!response.ok) {
-    throw new Error("Unable to load reviews.");
-  }
-  const reviews = await response.json();
+function updateReviewPager(meta) {
+  const start = meta.total ? meta.offset + 1 : 0;
+  const end = Math.min(meta.offset + meta.limit, meta.total);
+  reviewPageStatus.textContent = meta.total
+    ? `Showing ${start}-${end} of ${meta.total} reviews.`
+    : "No historical reviews yet.";
+  previousReviews.disabled = meta.offset === 0;
+  nextReviews.disabled = meta.offset + meta.limit >= meta.total;
+}
+
+async function loadReviews(offset = reviewOffset) {
+  const page = await requestJson(`/reviews?limit=${reviewPageSize}&offset=${offset}`, {}, 10000);
+  const reviews = Array.isArray(page) ? page : page.items;
+  const meta = Array.isArray(page)
+    ? { limit: reviews.length, offset: 0, total: reviews.length }
+    : page;
+  reviewOffset = meta.offset;
+  updateReviewPager(meta);
   clearElement(reviewList);
   if (reviews.length) {
     reviews.forEach((review) => {
@@ -224,13 +259,15 @@ async function loadReviews() {
       }
       reviewList.appendChild(article);
     });
+    setStatus(`Review queue refreshed with ${reviews.length} visible items.`);
   } else {
     appendEmpty(reviewList, "No documents are waiting for human review.");
+    setStatus("Review queue refreshed. No documents are waiting for human review.");
   }
 }
 
 async function updateReview(reviewId, status) {
-  const response = await fetch(`/reviews/${reviewId}`, {
+  await requestJson(`/reviews/${reviewId}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -238,22 +275,30 @@ async function updateReview(reviewId, status) {
       reviewer: "Thomas Serdioukov",
       notes: `Marked ${status} from the review queue.`,
     }),
-  });
-  if (!response.ok) {
-    throw new Error("Unable to update review item.");
-  }
+  }, 10000);
   showToast(`Review ${status}.`);
   await loadReviews();
   await loadMetrics();
 }
 
 async function loadMetrics() {
-  const response = await fetch("/metrics");
-  if (!response.ok) {
-    throw new Error("Unable to load metrics.");
-  }
-  const metrics = await response.json();
+  const [metrics, agentStatus] = await Promise.all([
+    requestJson("/metrics", {}, 10000),
+    requestJson("/agent/status", {}, 10000),
+  ]);
   clearElement(metricList);
+  const agentCard = document.createElement("article");
+  agentCard.className = "metric-card";
+  appendTextElement(agentCard, "strong", `Agent provider: ${agentStatus.provider}`);
+  appendTextElement(
+    agentCard,
+    "div",
+    agentStatus.provider === "openai"
+      ? `Model: ${agentStatus.model}; key configured: ${agentStatus.api_key_configured ? "yes" : "no"}`
+      : "Using local deterministic extraction."
+  );
+  metricList.appendChild(agentCard);
+
   const summary = document.createElement("article");
   summary.className = "metric-card";
   appendTextElement(summary, "strong", `Pending reviews: ${metrics.pending_reviews}`);
@@ -309,13 +354,36 @@ runSampleHero.addEventListener("click", () => {
 
 refreshReviews.addEventListener("click", () => {
   setBusy(refreshReviews, true, "Refreshing...");
-  loadReviews()
+  reviewOffset = 0;
+  loadReviews(0)
     .then(() => showToast("Review queue refreshed."))
     .catch((error) => {
       setStatus(error.message);
       showToast(error.message);
     })
     .finally(() => setBusy(refreshReviews, false));
+});
+
+previousReviews.addEventListener("click", () => {
+  const previousOffset = Math.max(0, reviewOffset - reviewPageSize);
+  setBusy(previousReviews, true, "Loading...");
+  loadReviews(previousOffset)
+    .catch((error) => {
+      setStatus(error.message);
+      showToast(error.message);
+    })
+    .finally(() => setBusy(previousReviews, false));
+});
+
+nextReviews.addEventListener("click", () => {
+  const nextOffset = reviewOffset + reviewPageSize;
+  setBusy(nextReviews, true, "Loading...");
+  loadReviews(nextOffset)
+    .catch((error) => {
+      setStatus(error.message);
+      showToast(error.message);
+    })
+    .finally(() => setBusy(nextReviews, false));
 });
 
 refreshMetrics.addEventListener("click", () => {

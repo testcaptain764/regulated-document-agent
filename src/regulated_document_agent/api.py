@@ -7,14 +7,18 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from .models import DocumentInput
+from .providers import ProviderError, build_extraction_provider_from_env, provider_status
+from .settings import load_dotenv
 from .storage import SQLiteWorkflowStore
 from .workflow import RegulatedDocumentWorkflow
+
+load_dotenv()
 
 DB_PATH = Path(os.getenv("WORKFLOW_DB_PATH", "data/workflow.db"))
 PACKAGE_DIR = Path(__file__).resolve().parent
@@ -30,7 +34,7 @@ app = FastAPI(
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 store = SQLiteWorkflowStore(DB_PATH)
-workflow = RegulatedDocumentWorkflow(store=store)
+workflow = RegulatedDocumentWorkflow(store=store, extraction_provider=build_extraction_provider_from_env())
 
 
 class ReviewUpdateRequest(BaseModel):
@@ -45,6 +49,8 @@ async def add_security_headers(request: Request, call_next):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
+    if request.url.path == "/main" or request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = "no-store"
     if request.url.path in {"/docs", "/redoc"}:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self' https://cdn.jsdelivr.net; "
@@ -74,16 +80,24 @@ def health() -> dict[str, str]:
     return {"status": "ok"}
 
 
+@app.get("/agent/status")
+def agent_status() -> dict[str, Any]:
+    return provider_status()
+
+
 @app.post("/documents/process")
 async def process_document(file: UploadFile = File(...)) -> dict[str, Any]:
     content = await _read_validated_upload(file)
-    state = workflow.run(
-        DocumentInput(
-            filename=_safe_filename(file.filename),
-            content=content,
-            content_type=file.content_type or "application/octet-stream",
+    try:
+        state = workflow.run(
+            DocumentInput(
+                filename=_safe_filename(file.filename),
+                content=content,
+                content_type=file.content_type or "application/octet-stream",
+            )
         )
-    )
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {
         "document_id": state.document_id,
         "decision": state.decision.value,
@@ -98,8 +112,11 @@ async def process_document(file: UploadFile = File(...)) -> dict[str, Any]:
 
 
 @app.get("/reviews")
-def list_reviews() -> list[dict[str, Any]]:
-    return store.list_reviews()
+def list_reviews(
+    limit: int = Query(default=10, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
+) -> dict[str, Any]:
+    return store.list_reviews(limit=limit, offset=offset)
 
 
 @app.patch("/reviews/{review_id}")
@@ -131,13 +148,16 @@ def process_high_risk_sample() -> dict[str, Any]:
 
 def _process_sample_path(sample_path: Path) -> dict[str, Any]:
     content = sample_path.read_bytes()
-    state = workflow.run(
-        DocumentInput(
-            filename=sample_path.name,
-            content=content,
-            content_type="text/plain",
+    try:
+        state = workflow.run(
+            DocumentInput(
+                filename=sample_path.name,
+                content=content,
+                content_type="text/plain",
+            )
         )
-    )
+    except ProviderError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     return {
         "document_id": state.document_id,
         "decision": state.decision.value,

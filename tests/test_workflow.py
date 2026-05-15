@@ -6,7 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from regulated_document_agent.models import DocumentInput, ReviewDecision
+from regulated_document_agent.models import DocumentInput, ExtractedFields, ReviewDecision
+from regulated_document_agent.providers import ProviderError
 from regulated_document_agent.workflow import RegulatedDocumentWorkflow
 
 
@@ -80,6 +81,45 @@ class WorkflowTests(unittest.TestCase):
 
         self.assertEqual(attempts["count"], 2)
         self.assertTrue(any(event["event_type"] == "node_failed" for event in state.audit_events))
+
+    def test_workflow_can_use_external_extraction_provider(self):
+        class FakeExtractionProvider:
+            name = "fake"
+
+            def extract(self, text):
+                return ExtractedFields(
+                    document_type="Claim Funding Request",
+                    applicant_name="Harbour Community Services",
+                    effective_date="2026-06-01",
+                    expiry_date="2027-06-01",
+                    requested_amount=245000.0,
+                    jurisdiction="Ontario",
+                    risk_rating="medium",
+                    obligations=["Submit quarterly reporting."],
+                )
+
+        workflow = RegulatedDocumentWorkflow(extraction_provider=FakeExtractionProvider())
+        state = workflow.run(DocumentInput(filename="claim.txt", content=b"free form claim", content_type="text/plain"))
+
+        self.assertEqual(state.extracted.document_type, "Claim Funding Request")
+        self.assertTrue(
+            any(event["details"].get("provider") == "fake" for event in state.audit_events if event["event_type"] == "fields_extracted")
+        )
+
+    def test_non_retryable_provider_errors_are_not_retried(self):
+        workflow = RegulatedDocumentWorkflow(max_retries=3)
+        attempts = {"count": 0}
+
+        def failing_node(state):
+            attempts["count"] += 1
+            raise ProviderError("provider unavailable")
+
+        workflow.nodes = [("provider_node", failing_node)]
+
+        with self.assertRaises(ProviderError):
+            workflow.run(DocumentInput(filename="sample.txt", content=b"Document Type: Test"))
+
+        self.assertEqual(attempts["count"], 1)
 
 
 if __name__ == "__main__":

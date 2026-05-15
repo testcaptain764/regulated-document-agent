@@ -14,8 +14,9 @@ Use this checklist before moving the lab into its own public repository.
 
 - The sample documents are synthetic and contain no real personal, client, or government data.
 - The application is a local prototype, not a production system.
-- The MVP intentionally uses deterministic local retrieval and rule-based extraction so reviewers can run it without an API key.
-- OpenAI, Azure OpenAI, PostgreSQL, and pgvector are documented as upgrade paths rather than required runtime services.
+- The MVP intentionally defaults to deterministic local retrieval and rule-based extraction so reviewers can run it without an API key.
+- OpenAI extraction is available through a private `.env` file, but public clones should still work in local mode without credentials.
+- Azure OpenAI, PostgreSQL, and pgvector are documented as upgrade paths rather than required runtime services.
 
 ## Suggested Repository Description
 

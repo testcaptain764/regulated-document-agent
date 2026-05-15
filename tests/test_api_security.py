@@ -2,11 +2,14 @@
 
 import os
 import sys
+import tempfile
 import unittest
+from uuid import uuid4
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 os.environ["AGENT_PROVIDER"] = "local"
+os.environ["WORKFLOW_DB_PATH"] = str(Path(tempfile.gettempdir()) / f"regulated-agent-test-{uuid4()}.db")
 
 from fastapi.testclient import TestClient
 
@@ -48,10 +51,17 @@ class ApiSecurityTests(unittest.TestCase):
         response = self.client.get("/main")
 
         self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(response.headers["x-content-type-options"], "nosniff")
         self.assertEqual(response.headers["x-frame-options"], "DENY")
         self.assertIn("default-src 'self'", response.headers["content-security-policy"])
         self.assertNotIn("unsafe-inline", response.headers["content-security-policy"])
+
+    def test_root_redirects_to_main_workspace(self):
+        response = self.client.get("/", follow_redirects=False)
+
+        self.assertEqual(response.status_code, 307)
+        self.assertEqual(response.headers["location"], "/main")
 
     def test_docs_csp_allows_swagger_assets(self):
         response = self.client.get("/docs")
@@ -76,6 +86,7 @@ class ApiSecurityTests(unittest.TestCase):
         data = response.json()
         self.assertIn("provider", data)
         self.assertNotIn("api_key", data)
+        self.assertIn("api_key_configured", data)
 
     def test_review_item_can_be_resolved(self):
         self.client.post("/documents/process-high-risk-sample")
@@ -102,7 +113,9 @@ class ApiSecurityTests(unittest.TestCase):
         data = response.json()
         self.assertLessEqual(len(data["items"]), 1)
         self.assertEqual(data["limit"], 1)
+        self.assertEqual(data["offset"], 0)
         self.assertIn("total", data)
+        self.assertIn("items", data)
 
     def test_review_queue_supports_offset(self):
         self.client.post("/documents/process-high-risk-sample")

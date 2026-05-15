@@ -175,6 +175,6 @@ Included samples:
 
 This folder can be published as its own standalone repository. See `docs/publishing.md` for a short release checklist, repository description, and suggested GitHub topics.
 
-The included `LICENSE` uses MIT. Change it before publishing if you want a more restrictive license.
+The included `LICENSE` uses Apache License 2.0.
 
 Runtime artifacts are intentionally ignored by git. Do not publish `data/workflow.db` or local virtual environments.

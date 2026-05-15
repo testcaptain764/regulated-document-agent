@@ -6,9 +6,15 @@ Use this checklist before moving the lab into its own public repository.
 
 - Publish the contents of `regulated-document-agent/` as the repository root.
 - Keep `README.md`, `LICENSE`, `pyproject.toml`, `requirements.txt`, `src/`, `tests/`, `docs/`, `data-samples/`, and `infra/`.
-- Keep `.github/` if you want standard GitHub Actions for tests, Docker build validation, CodeQL, dependency review, and Dependabot updates.
+- Keep `.github/` if you want standard GitHub Actions for tests, Docker build validation, dependency review, and Dependabot updates.
 - Do not publish generated runtime data such as `data/workflow.db`, `.venv/`, `__pycache__/`, or `.pytest_cache/`.
 - Keep the included `.gitignore` at the repository root.
+
+## GitHub Security Setup
+
+- Turn on secret scanning and push protection before pushing private configuration history.
+- Use the included CI, Docker, and dependency review workflows as the default public checks.
+- Add code scanning later only if you want GitHub Advanced Security or CodeQL alerts enabled for this repository.
 
 ## Portfolio Notes
 

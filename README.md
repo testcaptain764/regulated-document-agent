@@ -50,7 +50,7 @@ flowchart LR
 - `docs/failure-modes.md`: failure modes and handling plan
 - `infra/docker/`: local container runtime
 - `infra/sql/`: PostgreSQL-oriented schema sketch
-- `.github/workflows/`: CI, Docker build, CodeQL, and dependency review workflows
+- `.github/workflows/`: CI, Docker build, and dependency review workflows
 
 ## Screenshots
 

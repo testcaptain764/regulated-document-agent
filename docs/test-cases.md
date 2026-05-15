@@ -66,7 +66,7 @@ Use these only when a private `.env` is configured with `AGENT_PROVIDER=openai` 
 | PT-01 | Secrets | Search tracked files for API-key patterns | No real keys or private `.env` content in tracked files. |
 | PT-02 | Git ignore | Check `.gitignore` | `.env`, `.env.*`, `data/`, caches, and virtual environments are ignored. |
 | PT-03 | License | Inspect `LICENSE` and `pyproject.toml` | Both identify Apache License 2.0 / `Apache-2.0`. |
-| PT-04 | CI | Inspect `.github/workflows` | Unit tests, Docker build, CodeQL, and dependency review workflows exist. |
+| PT-04 | CI | Inspect `.github/workflows` | Unit tests, Docker build, and dependency review workflows exist. |
 | PT-05 | Docs | Review README and docs | Public instructions explain local setup, OpenAI setup, samples, publishing, security, and evaluation. |
 
 Last validation should include automated tests, selected live HTTP checks, and browser interaction against `http://127.0.0.1:8000/main`.

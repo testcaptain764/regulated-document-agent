@@ -1,10 +1,16 @@
 # Enterprise AI Agent for Regulated Document Processing
 
-This lab is a portfolio-grade prototype for a regulated document workflow agent. It demonstrates LangGraph-style orchestration, RAG retrieval, structured extraction, rule validation, confidence routing, human-in-the-loop review, write-back, and audit logging.
+A portfolio-grade reference implementation for accountable AI document processing: extraction, validation, confidence routing, human review, and audit logging.
 
 The MVP runs locally without an API key. It uses deterministic local retrieval and rule-based extraction so the workflow is easy to test, then leaves clear extension points for OpenAI or Azure OpenAI, PostgreSQL, and pgvector.
 
 ![CivicFlow AI document workflow interface](docs/screenshots/main-workspace.png)
+
+## Why This Matters
+
+Production AI workflows need validation, routing, review, observability, and audit trails, not just prompts. This project demonstrates those controls in a compact FastAPI application that is easy to run locally and reason about in code review.
+
+CivicFlow is a fictional demo brand used for synthetic workflow examples.
 
 ## What It Does
 

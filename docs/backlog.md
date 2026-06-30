@@ -19,7 +19,7 @@
 - [x] government/enterprise-style visual assets
 - [x] sample workflow buttons for approved and human-review cases
 - [x] provider interface for OpenAI and Azure OpenAI
-- [x] real embeddings and pgvector storage
+- [x] pgvector-oriented schema sketch
 - [x] retry policy per graph node
 - [x] prompt version table
 - [x] structured model output evaluation
